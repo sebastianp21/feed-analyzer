@@ -5,7 +5,8 @@
 | `prepare_data.py` | Builds `data/processed/{train,val,test}.csv` from the public datasets |
 | `train.py` | Fine-tunes one model (`--model modernbert|roberta|distilbert`) |
 | `train_colab.ipynb` | Runs `train.py` for all three models on a Colab GPU and saves them to Google Drive |
-| `tests/` | Tests for the data mapping (`pytest`) |
+| `evaluate.py` | Scores the models in `output/` on the test split (accuracy, macro-F1, per-category report, confusion matrix, % uncertain). `--zero-shot N` adds the BART baseline. Results go to `results/<split>/` |
+| `tests/` | Tests for the data mapping and evaluation helpers (`pytest`) |
 
 ## Data
 
