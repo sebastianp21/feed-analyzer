@@ -8,6 +8,7 @@ venv/
 # Data and trained models (too big for git)
 model/data/raw/
 model/output/
+model/results/
 *.safetensors
 *.bin
 *.onnx
