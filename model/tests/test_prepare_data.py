@@ -60,10 +60,12 @@ def test_load_webis_from_zip(tmp_path):
 
 
 @pytest.mark.parametrize("raw, expected", [
-    ("Hi {{USERNAME}} see {{URL}}", "Hi @user see http"),
-    ("Thanks {@WA Police Force@} !", "Thanks @user !"),
-    ("@USER @bob you are wrong URL", "you are wrong http"),  # leading reply mentions removed
-    ("Read https://t.co/abc123 now @jack", "Read http now @user"),
+    ("Hi {{USERNAME}} see {{URL}} now", "Hi see now"),
+    ("Thanks {@WA Police Force@} !", "Thanks WA Police Force !"),  # entities become plain names
+    ("@USER @bob you are wrong URL", "you are wrong"),  # mentions and links removed
+    ("Read https://t.co/abc123 now via @jack", "Read now via"),
+    ("email me at bob@example.com", "email me at bob@example.com"),
+    ("Not a URLshortener", "Not a URLshortener"),
     ("Tom &amp; Jerry\n\n  again", "Tom & Jerry again"),
 ])
 def test_normalize_text(raw, expected):
@@ -79,7 +81,7 @@ def test_clean_drops_duplicates_conflicts_and_short_posts():
         {"text": "same TEXT in two places", "category": "news", "source": "tweet_topic"},
         {"text": "Text with two different labels", "category": "news", "source": "webis"},
         {"text": "Text with two different labels", "category": "outrage", "source": "tweet_eval_offensive"},
-        {"text": "@user http", "category": "other", "source": "tweet_topic"},
+        {"text": "@user https://t.co/x", "category": "other", "source": "tweet_topic"},
     ]
     df = prep.clean(records)
     assert df["text"].tolist() == ["Same text in two places"]
@@ -135,3 +137,21 @@ def test_split_has_no_overlap_and_keeps_balance():
     assert not set(train.text) & set(test.text)
     assert not set(val.text) & set(test.text)
     assert test["category"].value_counts().nunique() == 1  # same count per category
+
+
+# ---------- Source feature check ----------
+
+
+def test_feature_shares_per_category_and_source():
+    df = pd.DataFrame({
+        "text": ["read this https://t.co/x", "@bob hi #tag", "so mad 😡", "plain words here"],
+        "category": ["news", "news", "outrage", "outrage"],
+        "source": ["tweet_topic", "tweet_topic", "offensive", "offensive"],
+    })
+    table = prep.feature_shares(df)
+    assert table.loc[("news", "tweet_topic"), "posts"] == 2
+    assert table.loc[("news", "tweet_topic"), "link"] == 0.5
+    assert table.loc[("news", "tweet_topic"), "mention"] == 0.5
+    assert table.loc[("news", "tweet_topic"), "hashtag"] == 0.5
+    assert table.loc[("outrage", "offensive"), "emoji"] == 0.5
+    assert table.loc[("outrage", "offensive"), "link"] == 0.0

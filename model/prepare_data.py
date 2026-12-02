@@ -39,7 +39,7 @@ from app.categories import CATEGORIES  # noqa: E402
 from app.preprocess import normalize_text  # noqa: E402
 
 SEED = 42
-PER_CATEGORY = 2000  # posts per category after balancing
+PER_CATEGORY = 4000  # posts per category after balancing
 # Where each category's posts come from, as shares of PER_CATEGORY.
 MIX = {
     "clickbait": {"webis": 1.0},
@@ -49,7 +49,7 @@ MIX = {
 }
 VAL_SHARE = 0.15
 TEST_SHARE = 0.15
-MIN_CHARS = 10  # drop posts with fewer real characters than this (not counting @user/http)
+MIN_CHARS = 10  # drop posts shorter than this after cleanup
 
 DEFAULT_WEBIS = MODEL_DIR / "data/raw/webis/clickbait17-train-170630.zip"
 PROCESSED_DIR = MODEL_DIR / "data/processed"
@@ -170,8 +170,7 @@ def clean(records):
     """
     df = pd.DataFrame(records)
     df["text"] = df["text"].map(normalize_text)
-    words_only = df["text"].str.replace(r"@user|http", "", regex=True).str.strip()
-    df = df[words_only.str.len() >= MIN_CHARS]
+    df = df[df["text"].str.len() >= MIN_CHARS]
 
     df = df.assign(key=df["text"].str.lower())
     df = df[df.groupby("key")["category"].transform("nunique") == 1]
@@ -202,6 +201,35 @@ def print_length_check(df):
     })
     print("\nLength check:")
     print(table.to_string())
+
+
+# Surface features that can reveal a post's source instead of its meaning.
+# Each value is a regex; a post "has" the feature if the regex matches anywhere.
+SOURCE_FEATURES = {
+    "link": r"https?://|www\.|\bhttp\b",  # should be 0: normalize_text removes links
+    "mention": r"(?<!\w)@\w",  # should be 0: normalize_text removes mentions
+    "hashtag": r"#\w",
+    "emoji": "[\U0001F000-\U0001FAFF☀-➿]",
+}
+
+
+def feature_shares(df):
+    """Share of posts with each SOURCE_FEATURES feature, per (category, source)."""
+    columns = {
+        name: df["text"].str.contains(pattern, regex=True)
+        for name, pattern in SOURCE_FEATURES.items()
+    }
+    flags = pd.DataFrame(columns).assign(category=df["category"], source=df["source"])
+    table = flags.groupby(["category", "source"]).mean().round(2)
+    table.insert(0, "posts", flags.groupby(["category", "source"]).size())
+    return table
+
+
+def print_feature_check(df):
+    """Show how often each source-revealing feature appears. If a feature shows up
+    in only some categories or sources, the model can learn it as a shortcut."""
+    print("\nSource feature check (share of posts):")
+    print(feature_shares(df).to_string())
 
 
 def split(df, seed=SEED):
@@ -240,6 +268,7 @@ def main():
 
     balanced = balance(df)
     print_length_check(balanced)
+    print_feature_check(balanced)
     train, val, test = split(balanced)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     for name, part in [("train", train), ("val", val), ("test", test)]:

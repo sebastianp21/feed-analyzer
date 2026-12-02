@@ -53,7 +53,7 @@ def test_blank_post_is_other_and_skips_model():
 
 def test_posts_are_normalized_like_training_data():
     client.post("/classify", json={"posts": ["@bob look https://t.co/x"]})
-    assert fake.received == ["look http"]
+    assert fake.received == ["look"]
 
 
 def test_long_post_is_truncated():
