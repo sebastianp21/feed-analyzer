@@ -7,6 +7,12 @@ const api = globalThis.browser ?? chrome;
 const DEFAULT_SERVER_URL = "http://localhost:8000";
 const HEALTH_TIMEOUT_MS = 3000;
 
+// Results with confidence below this count as "uncertain": they get their own
+// bar and are left out of the summary line. The server API is unchanged; this
+// is only how the popup shows results. Fine-tuned models rarely score below
+// 0.5, so raise this (e.g. to 0.7) if "uncertain" almost never shows up.
+const UNCERTAIN_BELOW = 0.5;
+
 // Display order (same as the tie rule) and names.
 const CATEGORIES = [
   { id: "outrage", label: "Outrage" },
@@ -14,8 +20,13 @@ const CATEGORIES = [
   { id: "news", label: "News" },
   { id: "other", label: "Other" },
 ];
+const UNCERTAIN = { id: "uncertain", label: "Uncertain" };
 
 const $ = (id) => document.getElementById(id);
+
+function isUncertain(result) {
+  return typeof result.confidence === "number" && result.confidence < UNCERTAIN_BELOW;
+}
 
 // ---------- Stats ----------
 
@@ -25,26 +36,37 @@ async function renderStats() {
   const skipped = stats?.skipped ?? 0;
   const total = recent.length;
 
-  // Count posts per category.
-  const counts = Object.fromEntries(CATEGORIES.map((c) => [c.id, 0]));
+  // Count posts per category, with low-confidence results counted as uncertain.
+  const counts = Object.fromEntries([...CATEGORIES, UNCERTAIN].map((c) => [c.id, 0]));
   for (const result of recent) {
-    if (result.category in counts) counts[result.category]++;
+    if (isUncertain(result)) counts.uncertain++;
+    else if (result.category in counts) counts[result.category]++;
   }
+  const confident = total - counts.uncertain;
+
+  // Bars: share of all recent posts, so the bars (uncertain included) add up to ~100%.
   const percent = (id) => (total ? Math.round((counts[id] * 100) / total) : 0);
 
-  // Summary line, e.g. "Mostly news (42%)".
+  // Summary line, e.g. "Mostly news (42%)": share of the confident posts only.
   if (total === 0) {
     $("summary").textContent = "No posts analyzed yet.";
     $("based-on").textContent = "Scroll your X feed to start.";
+  } else if (confident === 0) {
+    $("summary").textContent = "Not sure yet";
+    $("based-on").textContent = `All of the last ${total} English posts were uncertain`;
   } else {
+    // Ties go to the earlier category in CATEGORIES (the tie rule order).
     const top = CATEGORIES.reduce((best, c) => (counts[c.id] > counts[best.id] ? c : best));
-    $("summary").textContent = `Mostly ${top.label.toLowerCase()} (${percent(top.id)}%)`;
-    $("based-on").textContent = `Based on the last ${total} English posts`;
+    const topPercent = Math.round((counts[top.id] * 100) / confident);
+    $("summary").textContent = `Mostly ${top.label.toLowerCase()} (${topPercent}%)`;
+    $("based-on").textContent = counts.uncertain
+      ? `Based on ${confident} of the last ${total} English posts (${counts.uncertain} uncertain)`
+      : `Based on the last ${total} English posts`;
   }
 
-  // One bar per category.
+  // One bar per category, then one for uncertain.
   $("bars").replaceChildren(
-    ...CATEGORIES.map((c) => {
+    ...[...CATEGORIES, UNCERTAIN].map((c) => {
       const row = document.createElement("li");
       const name = document.createElement("span");
       const track = document.createElement("div");
@@ -53,9 +75,8 @@ async function renderStats() {
 
       name.textContent = c.label;
       track.className = "track";
-      fill.className = "fill";
+      fill.className = `fill fill-${c.id}`;
       fill.style.width = `${percent(c.id)}%`;
-      fill.style.background = `var(--${c.id})`;
       value.className = "percent";
       value.textContent = `${percent(c.id)}%`;
 

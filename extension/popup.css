@@ -95,6 +95,14 @@ h1 {
 }
 
 .fill { height: 100%; }
+.fill-outrage { background: var(--outrage); }
+.fill-clickbait { background: var(--clickbait); }
+.fill-news { background: var(--news); }
+.fill-other { background: var(--other); }
+/* Uncertain is not a category: grey stripes so it doesn't look like one. */
+.fill-uncertain {
+  background: repeating-linear-gradient(45deg, var(--muted) 0 3px, transparent 3px 6px);
+}
 .percent { text-align: right; font-variant-numeric: tabular-nums; }
 
 details {

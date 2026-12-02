@@ -94,7 +94,8 @@ Temporary add-ons are removed when Firefox closes, so load it again after a rest
 **Then, in either browser**
 1. Open https://x.com and scroll your feed.
 2. Click the Feed Analyzer icon in the toolbar (in Chrome it's under the puzzle-piece menu; pin it to keep it visible). The popup shows:
-   - the share of each category in the last 50 English posts, and a summary like "Mostly news (42%)"
+   - the share of each category in the last 50 English posts, plus an **Uncertain** bar for posts the model scored below 0.5 confidence (set by `UNCERTAIN_BELOW` at the top of `extension/popup.js`)
+   - a summary like "Mostly news (42%)", worked out from the confident posts only, and how many posts were uncertain
    - how many non-English posts were skipped (only English is classified)
    - whether the server is online, with an error message if it can't be reached
    - **Settings**: the server address (default `http://localhost:8000`) and a button to reset the stats
@@ -144,4 +145,4 @@ POST /classify
 GET /health -> {"status": "ok"}
 ```
 
-There is one result per post, in the same order. Posts with confidence below 0.5 will show as "uncertain" in the popup (Phase 3).
+There is one result per post, in the same order. Posts with confidence below 0.5 show as "uncertain" in the popup. The server always returns a category; the threshold is applied only in the popup (`UNCERTAIN_BELOW` in `extension/popup.js`).
