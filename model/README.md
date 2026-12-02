@@ -6,7 +6,8 @@
 | `train.py` | Fine-tunes one model (`--model modernbert|roberta|distilbert`) |
 | `train_colab.ipynb` | Runs `train.py` for all three models on a Colab GPU and saves them to Google Drive |
 | `evaluate.py` | Scores the models in `output/` on the test split (accuracy, macro-F1, per-category report, confusion matrix, % uncertain). `--zero-shot N` adds the BART baseline. Results go to `results/<split>/` |
-| `tests/` | Tests for the data mapping and evaluation helpers (`pytest`) |
+| `benchmark.py` | Measures CPU speed of the models in `output/` on real val posts: median ms per post (batch of 1) and per batch of 20, after warm-up runs, plus size on disk and parameter count. `--zero-shot` adds BART. Results go to `results/benchmark.csv` |
+| `tests/` | Tests for the data mapping, evaluation and benchmark helpers (`pytest`) |
 
 ## Data
 
