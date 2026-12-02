@@ -30,6 +30,7 @@ from transformers import (
 )
 
 from prepare_data import CATEGORIES, PROCESSED_DIR, SEED
+from app.config import MAX_TOKENS  # noqa: E402  (shared with the server; path set by prepare_data)
 
 # Short name -> (Hugging Face model id, learning rate)
 MODELS = {
@@ -37,7 +38,6 @@ MODELS = {
     "roberta": ("cardiffnlp/twitter-roberta-base-2022-154m", 2e-5),
     "distilbert": ("distilbert/distilbert-base-uncased", 5e-5),
 }
-MAX_LENGTH = 128  # tokens; almost all tweets are shorter
 
 LABEL2ID = {name: i for i, name in enumerate(CATEGORIES)}
 ID2LABEL = {i: name for name, i in LABEL2ID.items()}
@@ -79,7 +79,7 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(model_id)
 
     def tokenize(batch):
-        encoded = tokenizer(batch["text"], truncation=True, max_length=MAX_LENGTH)
+        encoded = tokenizer(batch["text"], truncation=True, max_length=MAX_TOKENS)
         encoded["labels"] = [LABEL2ID[c] for c in batch["category"]]
         return encoded
 

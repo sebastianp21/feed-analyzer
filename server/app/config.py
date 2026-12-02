@@ -20,3 +20,7 @@ MAX_CHARS = int(os.environ.get("MAX_CHARS", "1000"))
 # How many posts the model processes at once. Larger is faster on a GPU,
 # but uses more memory.
 BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "16"))
+
+# Posts are cut to this many tokens before the model sees them. Not a setting:
+# model/train.py imports it, so training and the server always truncate the same way.
+MAX_TOKENS = 128

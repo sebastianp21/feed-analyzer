@@ -6,6 +6,7 @@ The model type is detected from its config, so swapping models only needs MODEL_
 """
 
 from .categories import CATEGORIES, HYPOTHESES, pick_category
+from .config import MAX_TOKENS
 
 # Maps a zero-shot hypothesis sentence back to its category name.
 HYPOTHESIS_TO_CATEGORY = {sentence: cat for cat, sentence in HYPOTHESES.items()}
@@ -54,7 +55,10 @@ class Classifier:
 
     def _classify_fine_tuned(self, texts):
         # Returns the top label per text: [{"label": "news", "score": 0.93}, ...]
-        outputs = self.pipe(texts, truncation=True, batch_size=self.batch_size)
+        # Same token limit as training (model/train.py).
+        outputs = self.pipe(
+            texts, truncation=True, max_length=MAX_TOKENS, batch_size=self.batch_size
+        )
         return [
             {"category": out["label"], "confidence": round(out["score"], 4)}
             for out in outputs
