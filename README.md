@@ -100,6 +100,7 @@ Temporary add-ons are removed when Firefox closes, so load it again after a rest
    - how many non-English posts were skipped (only English is classified)
    - whether the server is online, with an error message if it can't be reached
    - **Filter posts**: Show / Blur / Hide for each category. Changes apply right away to posts already on the page. Click a blurred post to show it. Uncertain posts are never blurred or hidden. A post shows normally for a second or two until its result arrives.
+   - **Show colored labels on posts** (on by default): each classified post on x.com gets a colored frame and a badge such as `News 97%` (red outrage, yellow clickbait, blue news, grey other). Uncertain posts get a dashed grey frame and a badge like `Uncertain · news 42%`. Non-English and image-only posts get no frame.
    - **Settings**: the server address (default `http://localhost:8000`) and a button to reset the stats
 3. For debugging: DevTools (F12) → **Console** on the x.com tab shows one line per post:
    ```

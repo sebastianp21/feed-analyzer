@@ -2,7 +2,8 @@
 // Finds posts as they appear, skips ones already seen, and sends them in
 // batches to the background service worker, which calls our server.
 // (We can't call the server from here: x.com's page security blocks it.)
-// Then shows, blurs or hides each post according to the popup's filter settings.
+// Then labels each post with a colored frame, and shows, blurs or hides it
+// according to the popup's settings.
 
 // All x.com DOM selectors live here. If X changes its page, fix them here only.
 const SELECTORS = {
@@ -71,8 +72,8 @@ function setAttribute(element, name, value) {
   if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
 
-// Mark a post with its category and what to do with it; content.css does the
-// actual blurring and hiding.
+// Mark a post with its category, its badge text and what to do with it;
+// content.css draws the colored frame and badge, and does the blurring and hiding.
 function applyFilter(article, key) {
   const result = results.get(key);
   let action = actionFor(result, filters);
@@ -80,7 +81,16 @@ function applyFilter(article, key) {
 
   setAttribute(article, "data-fa-key", key);
   setAttribute(article, "data-fa-action", action);
-  if (result) setAttribute(article, "data-fa-category", result.category);
+  if (result) {
+    setAttribute(article, "data-fa-category", result.category);
+    setAttribute(article, "data-fa-certain", isUncertain(result) ? "no" : "yes");
+    setAttribute(article, "data-fa-label", labelFor(result));
+  }
+}
+
+// Frames and badges are on or off for the whole page, via one attribute on <html>.
+function setShowLabels(show) {
+  setAttribute(document.documentElement, "data-fa-show-labels", show ? "on" : "off");
 }
 
 // Re-apply the filters to every post on the page (new results or new settings).
@@ -201,15 +211,20 @@ document.addEventListener(
   true
 );
 
-// Load the filter settings, and apply changes from the popup right away.
-chrome.storage.local.get("filters", (stored) => {
+// Load the filter and label settings, and apply changes from the popup right away.
+setShowLabels(DEFAULT_SHOW_LABELS);
+chrome.storage.local.get(["filters", "showLabels"], (stored) => {
   filters = { ...DEFAULT_FILTERS, ...stored?.filters };
+  setShowLabels(stored?.showLabels ?? DEFAULT_SHOW_LABELS);
   applyAll();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !changes.filters) return;
-  filters = { ...DEFAULT_FILTERS, ...changes.filters.newValue };
-  applyAll();
+  if (area !== "local") return;
+  if (changes.showLabels) setShowLabels(changes.showLabels.newValue ?? DEFAULT_SHOW_LABELS);
+  if (changes.filters) {
+    filters = { ...DEFAULT_FILTERS, ...changes.filters.newValue };
+    applyAll();
+  }
 });
 
 // Re-scan whenever X adds content (scrolling, new posts loading).

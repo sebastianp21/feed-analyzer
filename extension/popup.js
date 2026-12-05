@@ -8,8 +8,8 @@ const api = globalThis.browser ?? chrome;
 const DEFAULT_SERVER_URL = "http://localhost:8000";
 const HEALTH_TIMEOUT_MS = 3000;
 
-// UNCERTAIN_BELOW, CATEGORIES, FILTER_ACTIONS, DEFAULT_FILTERS, FEEDS,
-// normalizeStats() and isUncertain() come from shared.js.
+// UNCERTAIN_BELOW, CATEGORIES, FILTER_ACTIONS, DEFAULT_FILTERS, DEFAULT_SHOW_LABELS,
+// FEEDS, normalizeStats() and isUncertain() come from shared.js.
 
 const UNCERTAIN = { id: "uncertain", label: "Uncertain" };
 
@@ -160,6 +160,18 @@ $("filters").addEventListener("change", async (event) => {
   await api.storage.local.set({ filters: { ...filters, [category]: event.target.value } });
 });
 
+// ---------- Colored labels on posts (on/off) ----------
+
+async function renderShowLabels() {
+  const { showLabels } = await api.storage.local.get("showLabels");
+  $("show-labels").checked = showLabels ?? DEFAULT_SHOW_LABELS;
+}
+
+// The content script picks up the change from storage and updates the page.
+$("show-labels").addEventListener("change", (event) => {
+  api.storage.local.set({ showLabels: event.target.checked });
+});
+
 // ---------- Server status and errors ----------
 
 async function getServerUrl() {
@@ -222,4 +234,5 @@ api.storage.onChanged.addListener((changes, area) => {
 
 getServerUrl().then((url) => ($("server-url").value = url));
 renderFilters();
+renderShowLabels();
 refresh();

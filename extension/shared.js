@@ -18,6 +18,18 @@ const CATEGORIES = [
   { id: "other", label: "Other" },
 ];
 
+// Colored frame and badge on each classified post (content.css draws them).
+// Saved in storage.local as "showLabels"; on unless turned off in the popup.
+const DEFAULT_SHOW_LABELS = true;
+
+// Badge text for a post: "News 97%", or "Uncertain · news 42%" below UNCERTAIN_BELOW.
+function labelFor(result) {
+  const percent = `${Math.round(result.confidence * 100)}%`;
+  if (isUncertain(result)) return `Uncertain · ${result.category} ${percent}`;
+  const category = CATEGORIES.find((c) => c.id === result.category);
+  return `${category?.label ?? result.category} ${percent}`;
+}
+
 // What to do with posts of each category. Saved in storage.local as "filters".
 const FILTER_ACTIONS = ["show", "blur", "hide"];
 const DEFAULT_FILTERS = Object.fromEntries(CATEGORIES.map((c) => [c.id, "show"]));

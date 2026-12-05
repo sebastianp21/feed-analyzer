@@ -161,6 +161,16 @@ h2 {
   outline-offset: -2px;
 }
 
+/* "Show colored labels on posts" checkbox. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+  cursor: pointer;
+}
+.check input { flex: none; margin: 0; }
+
 /* The feed switch spans the popup; each option takes an equal share. */
 .feed-switch { margin-top: 12px; }
 .feed-switch label { flex: 1; text-align: center; padding: 3px 4px; }
