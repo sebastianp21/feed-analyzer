@@ -26,7 +26,9 @@ const DEFAULT_SHOW_LABELS = true;
 // UNCERTAIN_BELOW. The number is the model's confidence (0 to 1) in that
 // category, on the same scale as UNCERTAIN_BELOW.
 function labelFor(result) {
-  const confidence = result.confidence.toFixed(2);
+  // Rounded down, so a value just under the threshold (0.499) never shows as 0.50.
+  // (The tiny 1e-9 keeps float errors like 0.29 * 100 = 28.999... from showing 0.28.)
+  const confidence = (Math.floor(result.confidence * 100 + 1e-9) / 100).toFixed(2);
   if (isUncertain(result)) return `Uncertain · ${result.category} ${confidence}`;
   const category = CATEGORIES.find((c) => c.id === result.category);
   return `${category?.label ?? result.category} ${confidence}`;
