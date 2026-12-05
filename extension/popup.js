@@ -1,5 +1,6 @@
 // Feed Analyzer popup: shows the category split of the last 50 posts,
-// the server status, and the server address setting.
+// the server status, the show/blur/hide setting per category, and the server
+// address setting. Loaded after shared.js.
 
 const api = globalThis.browser ?? chrome;
 
@@ -7,26 +8,12 @@ const api = globalThis.browser ?? chrome;
 const DEFAULT_SERVER_URL = "http://localhost:8000";
 const HEALTH_TIMEOUT_MS = 3000;
 
-// Results with confidence below this count as "uncertain": they get their own
-// bar and are left out of the summary line. The server API is unchanged; this
-// is only how the popup shows results. Fine-tuned models rarely score below
-// 0.5, so raise this (e.g. to 0.7) if "uncertain" almost never shows up.
-const UNCERTAIN_BELOW = 0.5;
+// UNCERTAIN_BELOW, CATEGORIES, FILTER_ACTIONS, DEFAULT_FILTERS, isUncertain()
+// come from shared.js.
 
-// Display order (same as the tie rule) and names.
-const CATEGORIES = [
-  { id: "outrage", label: "Outrage" },
-  { id: "clickbait", label: "Clickbait" },
-  { id: "news", label: "News" },
-  { id: "other", label: "Other" },
-];
 const UNCERTAIN = { id: "uncertain", label: "Uncertain" };
 
 const $ = (id) => document.getElementById(id);
-
-function isUncertain(result) {
-  return typeof result.confidence === "number" && result.confidence < UNCERTAIN_BELOW;
-}
 
 // ---------- Stats ----------
 
@@ -90,6 +77,55 @@ async function renderStats() {
   return stats?.lastError ?? null;
 }
 
+// ---------- Filters (show / blur / hide per category) ----------
+
+const ACTION_LABELS = { show: "Show", blur: "Blur", hide: "Hide" };
+
+async function getFilters() {
+  const { filters } = await api.storage.local.get("filters");
+  return { ...DEFAULT_FILTERS, ...filters };
+}
+
+// One row per category with three radio buttons. The content script picks up
+// the change from storage and applies it to posts already on the page.
+async function renderFilters() {
+  const filters = await getFilters();
+  $("filters").replaceChildren(
+    ...CATEGORIES.map((c) => {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      const group = document.createElement("div");
+
+      name.textContent = c.label;
+      group.className = "segmented";
+      group.setAttribute("role", "radiogroup");
+      group.setAttribute("aria-label", `${c.label} posts`);
+
+      for (const action of FILTER_ACTIONS) {
+        const option = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = `filter-${c.id}`;
+        input.value = action;
+        input.dataset.category = c.id;
+        input.checked = filters[c.id] === action;
+        option.append(input, ACTION_LABELS[action]);
+        group.append(option);
+      }
+
+      row.append(name, group);
+      return row;
+    })
+  );
+}
+
+$("filters").addEventListener("change", async (event) => {
+  const { category } = event.target.dataset;
+  if (!category) return;
+  const filters = await getFilters();
+  await api.storage.local.set({ filters: { ...filters, [category]: event.target.value } });
+});
+
 // ---------- Server status and errors ----------
 
 async function getServerUrl() {
@@ -151,4 +187,5 @@ api.storage.onChanged.addListener((changes, area) => {
 });
 
 getServerUrl().then((url) => ($("server-url").value = url));
+renderFilters();
 refresh();

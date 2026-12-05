@@ -105,6 +105,62 @@ h1 {
 }
 .percent { text-align: right; font-variant-numeric: tabular-nums; }
 
+.filters-section {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+h2 {
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+
+.filters {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 6px;
+}
+
+.filters li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 4px 0;
+}
+
+/* Show / Blur / Hide as one row of joined buttons. */
+.segmented {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.segmented label {
+  margin: 0;
+  padding: 2px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.segmented label + label { border-left: 1px solid var(--border); }
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented label:has(input:checked) {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--news);
+  outline-offset: -2px;
+}
+
 details {
   border-top: 1px solid var(--border);
   padding-top: 8px;

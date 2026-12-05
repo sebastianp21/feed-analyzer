@@ -22,6 +22,13 @@
     <p id="skipped" class="muted"></p>
   </section>
 
+  <section class="filters-section">
+    <h2>Filter posts</h2>
+    <!-- One row per category, filled in by popup.js -->
+    <ul id="filters" class="filters"></ul>
+    <p class="muted">Uncertain posts are always shown. Click a blurred post to show it.</p>
+  </section>
+
   <details>
     <summary>Settings</summary>
     <form id="settings">
@@ -35,6 +42,7 @@
     <button id="reset" type="button" class="link">Reset stats</button>
   </details>
 
+  <script src="shared.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

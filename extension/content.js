@@ -1,7 +1,8 @@
-// Feed Analyzer content script: runs on x.com.
+// Feed Analyzer content script: runs on x.com, after shared.js.
 // Finds posts as they appear, skips ones already seen, and sends them in
 // batches to the background service worker, which calls our server.
 // (We can't call the server from here: x.com's page security blocks it.)
+// Then shows, blurs or hides each post according to the popup's filter settings.
 
 // All x.com DOM selectors live here. If X changes its page, fix them here only.
 const SELECTORS = {
@@ -24,6 +25,12 @@ let queue = []; // [{ key, text }] waiting to be sent
 let batchTimer = null;
 let scanTimer = null;
 
+// Results are kept by post key, not by element: X deletes and rebuilds post
+// elements as you scroll, so each scan looks the result up again (applyFilter).
+const results = new Map(); // key -> { category, confidence }
+const revealed = new Set(); // keys of blurred posts the user clicked to show
+let filters = { ...DEFAULT_FILTERS };
+
 // Read a post's text, keeping emoji (X draws them as <img alt="👇">).
 function readText(textElement) {
   const copy = textElement.cloneNode(true);
@@ -43,17 +50,51 @@ function isEnglish(textElement) {
   return !lang || LANGUAGES_TO_CLASSIFY.has(lang);
 }
 
-// Look for new posts on the page and queue them.
+// The post's text element, text and key, or null if it has no text to classify
+// (image/video-only posts).
+function readPost(article) {
+  const textElement = article.querySelector(SELECTORS.text);
+  if (!textElement) return null;
+  const text = readText(textElement);
+  if (!text) return null;
+  return { textElement, text, key: postKey(article, text) };
+}
+
+function setAttribute(element, name, value) {
+  if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+}
+
+// Mark a post with its category and what to do with it; content.css does the
+// actual blurring and hiding.
+function applyFilter(article, key) {
+  const result = results.get(key);
+  let action = actionFor(result, filters);
+  if (action === "blur" && revealed.has(key)) action = "show";
+
+  setAttribute(article, "data-fa-key", key);
+  setAttribute(article, "data-fa-action", action);
+  if (result) setAttribute(article, "data-fa-category", result.category);
+}
+
+// Re-apply the filters to every post on the page (new results or new settings).
+function applyAll() {
+  for (const article of document.querySelectorAll(SELECTORS.post)) {
+    const post = readPost(article);
+    if (post) applyFilter(article, post.key);
+  }
+}
+
+// Look for new posts on the page, apply the filters, and queue new posts.
 function scanPage() {
   scanTimer = null;
   let skipped = 0;
   for (const article of document.querySelectorAll(SELECTORS.post)) {
-    const textElement = article.querySelector(SELECTORS.text);
-    if (!textElement) continue; // image/video-only posts have no text to classify
+    const post = readPost(article);
+    if (!post) continue;
+    const { textElement, text, key } = post;
 
-    const text = readText(textElement);
-    const key = postKey(article, text);
-    if (!text || seenKeys.has(key)) continue;
+    applyFilter(article, key);
+    if (seenKeys.has(key)) continue;
 
     seenKeys.add(key);
     if (isEnglish(textElement)) {
@@ -103,11 +144,13 @@ function sendBatch() {
         if (!response.ok) return onFailure(response.error);
 
         response.results.forEach((result, i) => {
+          results.set(batch[i].key, result);
           const preview = batch[i].text.slice(0, 80).replace(/\s+/g, " ");
           console.log(
             `[FeedAnalyzer] ${result.category} (${result.confidence.toFixed(2)}): "${preview}"`
           );
         });
+        applyAll();
       }
     );
   } catch (error) {
@@ -115,6 +158,32 @@ function sendBatch() {
     onFailure(`${error.message}. Reload the page.`);
   }
 }
+
+// A click on a blurred post reveals it, and doesn't also open the post.
+// Capture phase, so this runs before X's own click handlers.
+document.addEventListener(
+  "click",
+  (event) => {
+    const article = event.target.closest?.('[data-fa-action="blur"]');
+    if (!article) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    revealed.add(article.getAttribute("data-fa-key"));
+    article.setAttribute("data-fa-action", "show");
+  },
+  true
+);
+
+// Load the filter settings, and apply changes from the popup right away.
+chrome.storage.local.get("filters", (stored) => {
+  filters = { ...DEFAULT_FILTERS, ...stored?.filters };
+  applyAll();
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !changes.filters) return;
+  filters = { ...DEFAULT_FILTERS, ...changes.filters.newValue };
+  applyAll();
+});
 
 // Re-scan whenever X adds content (scrolling, new posts loading).
 new MutationObserver(() => {
