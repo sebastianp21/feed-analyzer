@@ -9,7 +9,12 @@ const SELECTORS = {
   post: 'article[data-testid="tweet"]', // one post in the feed
   text: '[data-testid="tweetText"]', // the post's text (the first match is the main post, not a quote)
   permalink: 'a[href*="/status/"]:has(> time)', // the timestamp link, which points to the post itself
+  activeTab: '[data-testid="primaryColumn"] [role="tab"][aria-selected="true"]', // selected Home tab
 };
+
+// The Home page, and the names of its tabs (English only) -> feed ids from shared.js.
+const HOME_PATH = "/home";
+const TAB_NAMES = { "for you": "for_you", following: "following" };
 
 // X puts a language code on each post's text (lang="en", lang="es", ...).
 // We only classify English, plus X's codes for "no real language" (emoji only,
@@ -20,8 +25,10 @@ const BATCH_SIZE = 10; // send as soon as this many posts are waiting...
 const BATCH_DELAY_MS = 1500; // ...or this long after the last new post
 const SCAN_DELAY_MS = 500; // X changes the page constantly; scan at most this often
 
-const seenKeys = new Set(); // posts already sent (or waiting to be sent)
-let queue = []; // [{ key, text }] waiting to be sent
+// Posts already sent (or waiting to be sent), as "feed|key": a post seen again
+// under the other tab is sent again, so each feed's breakdown counts it.
+const seenKeys = new Set();
+let queue = []; // [{ key, text, feed }] waiting to be sent
 let batchTimer = null;
 let scanTimer = null;
 
@@ -84,9 +91,20 @@ function applyAll() {
   }
 }
 
+// "for_you" or "following" when the Home page shows that tab, otherwise
+// "unknown" (other pages, no tab found, X in another language, list tabs).
+// Never guesses.
+function currentFeed() {
+  if (location.pathname !== HOME_PATH) return "unknown";
+  const tab = document.querySelector(SELECTORS.activeTab);
+  const name = tab?.textContent.trim().toLowerCase();
+  return TAB_NAMES[name] ?? "unknown";
+}
+
 // Look for new posts on the page, apply the filters, and queue new posts.
 function scanPage() {
   scanTimer = null;
+  const feed = currentFeed();
   let skipped = 0;
   for (const article of document.querySelectorAll(SELECTORS.post)) {
     const post = readPost(article);
@@ -94,11 +112,12 @@ function scanPage() {
     const { textElement, text, key } = post;
 
     applyFilter(article, key);
-    if (seenKeys.has(key)) continue;
+    const seenKey = `${feed}|${key}`;
+    if (seenKeys.has(seenKey)) continue;
 
-    seenKeys.add(key);
+    seenKeys.add(seenKey);
     if (isEnglish(textElement)) {
-      queue.push({ key, text });
+      queue.push({ key, text, feed });
     } else {
       skipped++;
     }
@@ -107,7 +126,10 @@ function scanPage() {
   if (skipped > 0) {
     try {
       // The empty callback reads lastError so the browser doesn't warn about it.
-      chrome.runtime.sendMessage({ type: "skipped", count: skipped }, () => chrome.runtime.lastError);
+      chrome.runtime.sendMessage(
+        { type: "skipped", count: skipped, feed },
+        () => chrome.runtime.lastError
+      );
     } catch {
       // Extension was reloaded while this tab stayed open; nothing to do.
     }
@@ -133,12 +155,16 @@ function sendBatch() {
   const onFailure = (message) => {
     console.warn(`[FeedAnalyzer] ${message}`);
     // Forget these posts so they're retried on the next scan.
-    batch.forEach((post) => seenKeys.delete(post.key));
+    batch.forEach((post) => seenKeys.delete(`${post.feed}|${post.key}`));
   };
 
   try {
     chrome.runtime.sendMessage(
-      { type: "classify", posts: batch.map((post) => post.text) },
+      {
+        type: "classify",
+        posts: batch.map((post) => post.text),
+        feeds: batch.map((post) => post.feed),
+      },
       (response) => {
         if (chrome.runtime.lastError) return onFailure(chrome.runtime.lastError.message);
         if (!response.ok) return onFailure(response.error);
@@ -147,7 +173,8 @@ function sendBatch() {
           results.set(batch[i].key, result);
           const preview = batch[i].text.slice(0, 80).replace(/\s+/g, " ");
           console.log(
-            `[FeedAnalyzer] ${result.category} (${result.confidence.toFixed(2)}): "${preview}"`
+            `[FeedAnalyzer] ${result.category} (${result.confidence.toFixed(2)}) ` +
+              `[${batch[i].feed}]: "${preview}"`
           );
         });
         applyAll();

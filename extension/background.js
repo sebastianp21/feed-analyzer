@@ -1,8 +1,13 @@
 // Feed Analyzer background script (a service worker in Chrome, an event page in Firefox).
 // - Receives batches of post texts from the content script, sends them to the
 //   local server, and replies with the results (or an error message).
-// - Keeps the stats the popup shows: the last 50 results, how many posts were
-//   skipped as non-English, and the last error.
+// - Keeps the stats the popup shows, per feed (For you / Following / unknown):
+//   the last 50 results and how many posts were skipped as non-English; plus
+//   the last error. The feed is never sent to the server.
+
+// shared.js (FEEDS, emptyStats, normalizeStats): Firefox loads it first via the
+// manifest's background "scripts"; Chrome's service worker imports it here.
+if (typeof importScripts === "function") importScripts("shared.js");
 
 // Firefox has the promise-based `browser` API; Chrome's `chrome` API also returns promises in MV3.
 const api = globalThis.browser ?? chrome;
@@ -13,7 +18,8 @@ const REQUEST_TIMEOUT_MS = 60000; // CPU models can be slow; give a batch up to 
 
 // Stats live in session storage: they survive the background script going to
 // sleep, but reset when the browser closes.
-const EMPTY_STATS = { recent: [], skipped: 0, lastError: null };
+
+const feedId = (feed) => (FEEDS.some((f) => f.id === feed) ? feed : "unknown");
 
 async function getServerUrl() {
   const { serverUrl } = await api.storage.local.get("serverUrl");
@@ -26,25 +32,35 @@ let statsQueue = Promise.resolve();
 function updateStats(change) {
   statsQueue = statsQueue.then(async () => {
     const { stats } = await api.storage.session.get("stats");
-    await api.storage.session.set({ stats: change(stats ?? EMPTY_STATS) });
+    await api.storage.session.set({ stats: change(normalizeStats(stats)) });
   });
   return statsQueue;
 }
 
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "skipped") {
-    updateStats((stats) => ({ ...stats, skipped: stats.skipped + message.count }));
+    const feed = feedId(message.feed);
+    updateStats((stats) => {
+      stats.feeds[feed].skipped += message.count;
+      return stats;
+    });
     return false;
   }
   if (message.type !== "classify") return false;
 
   classify(message.posts)
     .then(async (results) => {
-      await updateStats((stats) => ({
-        ...stats,
-        recent: [...stats.recent, ...results].slice(-RECENT_LIMIT),
-        lastError: null,
-      }));
+      // Tag each result with its feed (unknown if the content script didn't say).
+      const tagged = results.map((result, i) => ({ ...result, feed: feedId(message.feeds?.[i]) }));
+      await updateStats((stats) => {
+        for (const result of tagged) {
+          const feed = stats.feeds[result.feed];
+          feed.recent = [...feed.recent, result].slice(-RECENT_LIMIT);
+        }
+        if (tagged.length) stats.lastFeed = tagged.at(-1).feed;
+        stats.lastError = null;
+        return stats;
+      });
       sendResponse({ ok: true, results });
     })
     .catch(async (error) => {

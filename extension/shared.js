@@ -1,5 +1,7 @@
-// Feed Analyzer: constants and helpers shared by the popup and the content script.
-// Loaded before popup.js (popup.html) and before content.js (manifest.json).
+// Feed Analyzer: constants and helpers shared by the popup, the content script
+// and the background script. Loaded before popup.js (popup.html), content.js
+// (manifest.json content_scripts) and background.js (manifest.json background
+// "scripts" in Firefox; importScripts in Chrome's service worker).
 
 // Results with confidence below this count as "uncertain": the popup shows them
 // in their own bar, leaves them out of the summary line, and they are never
@@ -19,6 +21,34 @@ const CATEGORIES = [
 // What to do with posts of each category. Saved in storage.local as "filters".
 const FILTER_ACTIONS = ["show", "blur", "hide"];
 const DEFAULT_FILTERS = Object.fromEntries(CATEGORIES.map((c) => [c.id, "show"]));
+
+// Which home tab a post was seen on. "unknown" when the tab can't be detected
+// (another page than /home, X in another language, a pinned list tab, ...).
+const FEEDS = [
+  { id: "for_you", label: "For you" },
+  { id: "following", label: "Following" },
+  { id: "unknown", label: "Unknown" },
+];
+
+// Stats kept in storage.session: the last results and the non-English count
+// per feed, the feed of the newest result, and the last error.
+function emptyStats() {
+  return {
+    feeds: Object.fromEntries(FEEDS.map((f) => [f.id, { recent: [], skipped: 0 }])),
+    lastFeed: null,
+    lastError: null,
+  };
+}
+
+// Stats from storage, or empty stats if there are none or they're in an older shape.
+function normalizeStats(stats) {
+  const empty = emptyStats();
+  if (!stats?.feeds) return empty;
+  for (const f of FEEDS) {
+    empty.feeds[f.id] = { ...empty.feeds[f.id], ...stats.feeds[f.id] };
+  }
+  return { ...empty, lastFeed: stats.lastFeed ?? null, lastError: stats.lastError ?? null };
+}
 
 function isUncertain(result) {
   return typeof result.confidence === "number" && result.confidence < UNCERTAIN_BELOW;
