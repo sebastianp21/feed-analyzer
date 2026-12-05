@@ -94,17 +94,22 @@ Temporary add-ons are removed when Firefox closes, so load it again after a rest
 **Then, in either browser**
 1. Open https://x.com and scroll your feed.
 2. Click the Feed Analyzer icon in the toolbar (in Chrome it's under the puzzle-piece menu; pin it to keep it visible). The popup shows:
-   - the share of each category in the last 50 English posts, and a summary like "Mostly news (42%)"
+   - a **For you / Following / Unknown** switch: each Home tab gets its own breakdown of its last 50 English posts. Posts count as **Unknown** when the tab can't be detected: any page other than Home, X shown in another language (the tab names must be "For you" and "Following"), or a pinned list tab. A post seen under both tabs counts in both.
+   - the share of each category in the selected feed's last 50 English posts, plus an **Uncertain** bar for posts the model scored below 0.5 confidence (set by `UNCERTAIN_BELOW` in `extension/shared.js`)
+   - a summary like "Mostly news (42%)", worked out from the confident posts only, and how many posts were uncertain
    - how many non-English posts were skipped (only English is classified)
    - whether the server is online, with an error message if it can't be reached
+   - **Filter posts**: Show / Blur / Hide for each category. Changes apply right away to posts already on the page. Click a blurred post to show it. Uncertain posts are never blurred or hidden. A post shows normally for a second or two until its result arrives.
+   - **Show colored labels on posts** (on by default): each classified post on x.com gets a colored frame and a badge such as `News 0.97`, the model's confidence from 0 to 1 (red outrage, yellow clickbait, blue news, grey other). Uncertain posts get a dashed grey frame and a badge like `Uncertain · news 0.42`. Non-English and image-only posts get no frame.
    - **Settings**: the server address (default `http://localhost:8000`) and a button to reset the stats
 3. For debugging: DevTools (F12) → **Console** on the x.com tab shows one line per post:
    ```
-   [FeedAnalyzer] news (0.87): "Senate passes the funding bill 52–48"
+   [FeedAnalyzer] news (0.87) [following]: "Senate passes the funding bill 52–48"
    ```
 
 **Troubleshooting**
 - `Can't reach the server at http://localhost:8000`: the server isn't running, or it's still loading the model.
+- Everything lands in **Unknown** while you're on Home: X may have changed its tabs. In the x.com tab's console, `document.querySelector('[data-testid="primaryColumn"] [role="tab"][aria-selected="true"]')?.textContent` should print `For you` or `Following`; if not, fix `SELECTORS.activeTab` in `extension/content.js`.
 - No `[FeedAnalyzer]` lines at all: in Firefox, check the site permissions (step 3 above) first. Otherwise X may have changed its page, so check `SELECTORS` at the top of `extension/content.js`.
 - Background script errors: in Chrome, click **service worker** on the extension card; in Firefox, click **Inspect** on the add-on in `about:debugging`.
 
@@ -144,4 +149,4 @@ POST /classify
 GET /health -> {"status": "ok"}
 ```
 
-There is one result per post, in the same order. Posts with confidence below 0.5 will show as "uncertain" in the popup (Phase 3).
+There is one result per post, in the same order. Posts with confidence below 0.5 show as "uncertain" in the popup and are never blurred or hidden. The server always returns a category; the threshold is applied only in the extension (`UNCERTAIN_BELOW` in `extension/shared.js`).

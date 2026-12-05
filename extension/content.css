@@ -1,0 +1,84 @@
+/* Feed Analyzer: hide or blur posts. content.js sets data-fa-action on each
+   post; these rules match only our own data-fa-* attributes. */
+
+[data-fa-action="hide"] {
+  display: none !important;
+}
+
+[data-fa-action="blur"] {
+  position: relative;
+  cursor: pointer;
+}
+
+/* Blur everything inside the post, and stop it reacting to the mouse, so a
+   click lands on the post itself (content.js then reveals it). */
+[data-fa-action="blur"] > * {
+  filter: blur(12px);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The label on top of a blurred post. */
+[data-fa-action="blur"]::after {
+  content: "Blurred: " attr(data-fa-category) " · click to show";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 20, 25, 0.8);
+  color: #ffffff;
+  font: 600 14px/1.3 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- Colored frame and badge on each classified post ----------
+   On while <html data-fa-show-labels="on"> (the popup's "Show labels on posts").
+   content.js sets data-fa-category, data-fa-certain and data-fa-label.
+   The colors match the popup's bars. */
+
+[data-fa-show-labels="on"] [data-fa-label] {
+  --fa-color: #8c959f;
+  --fa-text: #ffffff;
+  position: relative;
+  /* Drawn inside the post, so nothing on X moves. */
+  outline: 3px solid var(--fa-color);
+  outline-offset: -3px;
+}
+
+[data-fa-show-labels="on"] [data-fa-category="outrage"] { --fa-color: #cf222e; }
+[data-fa-show-labels="on"] [data-fa-category="clickbait"] { --fa-color: #d4a72c; --fa-text: #1f2328; }
+[data-fa-show-labels="on"] [data-fa-category="news"] { --fa-color: #0969da; }
+[data-fa-show-labels="on"] [data-fa-category="other"] { --fa-color: #8c959f; }
+
+/* Uncertain: grey and dashed, whatever the category, so it doesn't look sure. */
+[data-fa-show-labels="on"] [data-fa-certain="no"] {
+  --fa-color: #8c959f;
+  --fa-text: #ffffff;
+  outline-style: dashed;
+}
+
+/* The badge, e.g. "News 0.97", at the top middle of the post. Clicks pass
+   through it, so X's buttons and links still work. */
+[data-fa-show-labels="on"] [data-fa-label]::before {
+  content: attr(data-fa-label);
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  padding: 1px 8px;
+  border-radius: 0 0 6px 6px;
+  background: var(--fa-color);
+  color: var(--fa-text);
+  font: 600 11px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* A blurred post already says its category in the middle; no badge on top. */
+[data-fa-action="blur"]::before {
+  display: none;
+}

@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Feed Analyzer",
-  "version": "0.2.0",
-  "description": "Shows what share of your X feed is clickbait, news, outrage, or other.",
+  "version": "0.5.0",
+  "description": "Shows what share of your X feed is clickbait, news, outrage, or other, labels each post with a colored frame, and can blur or hide posts by category.",
   "background": {
     "service_worker": "background.js",
-    "scripts": ["background.js"]
+    "scripts": ["shared.js", "background.js"]
   },
   "browser_specific_settings": {
     "gecko": {
@@ -21,7 +21,8 @@
   "content_scripts": [
     {
       "matches": ["https://x.com/*"],
-      "js": ["content.js"],
+      "js": ["shared.js", "content.js"],
+      "css": ["content.css"],
       "run_at": "document_idle"
     }
   ],
