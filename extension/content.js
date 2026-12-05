@@ -23,8 +23,8 @@ const TAB_NAMES = { "for you": "for_you", following: "following" };
 const LANGUAGES_TO_CLASSIFY = new Set(["en", "und", "zxx", "qme", "qam", "qct", "qht", "qst"]);
 
 const BATCH_SIZE = 10; // send as soon as this many posts are waiting...
-const BATCH_DELAY_MS = 1500; // ...or this long after the last new post
-const SCAN_DELAY_MS = 500; // X changes the page constantly; scan at most this often
+const BATCH_DELAY_MS = 300; // ...or at most this long after the first waiting post
+const SCAN_DELAY_MS = 250; // X changes the page constantly; scan at most this often
 
 // Posts already sent (or waiting to be sent), as "feed|key": a post seen again
 // under the other tab is sent again, so each feed's breakdown counts it.
@@ -147,8 +147,9 @@ function scanPage() {
 
   if (queue.length >= BATCH_SIZE) {
     sendBatch();
-  } else if (queue.length > 0) {
-    clearTimeout(batchTimer);
+  } else if (queue.length > 0 && !batchTimer) {
+    // Start the timer once and let it run: restarting it on every scan would
+    // keep pushing it back, because X changes the page (and so we scan) all the time.
     batchTimer = setTimeout(sendBatch, BATCH_DELAY_MS);
   }
 }
