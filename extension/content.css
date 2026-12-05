@@ -60,7 +60,7 @@
   outline-style: dashed;
 }
 
-/* The badge, e.g. "News 97%", at the top middle of the post. Clicks pass
+/* The badge, e.g. "News 0.97", at the top middle of the post. Clicks pass
    through it, so X's buttons and links still work. */
 [data-fa-show-labels="on"] [data-fa-label]::before {
   content: attr(data-fa-label);

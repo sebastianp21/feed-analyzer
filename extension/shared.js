@@ -22,12 +22,14 @@ const CATEGORIES = [
 // Saved in storage.local as "showLabels"; on unless turned off in the popup.
 const DEFAULT_SHOW_LABELS = true;
 
-// Badge text for a post: "News 97%", or "Uncertain · news 42%" below UNCERTAIN_BELOW.
+// Badge text for a post: "News 0.97", or "Uncertain · news 0.42" below
+// UNCERTAIN_BELOW. The number is the model's confidence (0 to 1) in that
+// category, on the same scale as UNCERTAIN_BELOW.
 function labelFor(result) {
-  const percent = `${Math.round(result.confidence * 100)}%`;
-  if (isUncertain(result)) return `Uncertain · ${result.category} ${percent}`;
+  const confidence = result.confidence.toFixed(2);
+  if (isUncertain(result)) return `Uncertain · ${result.category} ${confidence}`;
   const category = CATEGORIES.find((c) => c.id === result.category);
-  return `${category?.label ?? result.category} ${percent}`;
+  return `${category?.label ?? result.category} ${confidence}`;
 }
 
 // What to do with posts of each category. Saved in storage.local as "filters".
