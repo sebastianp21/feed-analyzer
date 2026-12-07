@@ -1,0 +1,44 @@
+# Twitter-RoBERTa, 5 epochs (python train.py --model roberta --epochs 5), Colab T4, 2026-12-07.
+# One run, seed 42, data v3: 11,200 train / 2,400 val. Copied from the Colab training log.
+# train rows: loss averaged over the last 50 steps; val rows: scored once per epoch.
+epoch,split,loss,accuracy,macro_f1
+0.1429,train,1.394,,
+0.2857,train,1.129,,
+0.4286,train,0.5927,,
+0.5714,train,0.5177,,
+0.7143,train,0.4577,,
+0.8571,train,0.4629,,
+1,train,0.3964,,
+1.143,train,0.3276,,
+1.286,train,0.3265,,
+1.429,train,0.3336,,
+1.571,train,0.3312,,
+1.714,train,0.3464,,
+1.857,train,0.3072,,
+2,train,0.3019,,
+2.143,train,0.2251,,
+2.286,train,0.2107,,
+2.429,train,0.2061,,
+2.571,train,0.221,,
+2.714,train,0.2072,,
+2.857,train,0.2219,,
+3,train,0.2056,,
+3.143,train,0.1571,,
+3.286,train,0.1441,,
+3.429,train,0.1613,,
+3.571,train,0.149,,
+3.714,train,0.1261,,
+3.857,train,0.1234,,
+4,train,0.1228,,
+4.143,train,0.08832,,
+4.286,train,0.1117,,
+4.429,train,0.08942,,
+4.571,train,0.07391,,
+4.714,train,0.09103,,
+4.857,train,0.08663,,
+5,train,0.08044,,
+1,val,0.4057,0.8521,0.8522
+2,val,0.398,0.87,0.8697
+3,val,0.4013,0.8708,0.8701
+4,val,0.4898,0.8646,0.8644
+5,val,0.5246,0.8679,0.8678

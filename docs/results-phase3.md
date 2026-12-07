@@ -66,6 +66,26 @@ Rule from the proposal: highest test macro-F1, with speed breaking ties.
 
 Pretraining on tweets mattered more than model size: ModernBERT is 2.2× bigger than DistilBERT and scored the same.
 
+## Tuning: more epochs
+
+To check whether longer training helps, Twitter-RoBERTa was trained for 5 epochs instead of 3 (`python train.py --model roberta --epochs 5`), with everything else the same.
+
+![Twitter-RoBERTa trained for 5 epochs: training loss keeps falling, validation loss rises after epoch 3, and validation macro-F1 peaks at epoch 3](img/roberta_5ep_curves.png)
+
+*One run, seed 42, 11,200 training / 2,400 validation posts. Data: `docs/data/roberta_5ep_training_log.csv`. Chart: `docs/data/plot_roberta_5ep.py`.*
+
+| Epoch | Val macro-F1 | Val loss |
+|-------|--------------|----------|
+| 1 | 0.852 | 0.406 |
+| 2 | 0.870 | 0.398 |
+| **3** | **0.870** (best, saved) | 0.401 |
+| 4 | 0.864 | 0.490 |
+| 5 | 0.868 | 0.525 |
+
+- **The best epoch is 3**, the same number the current model trains for. The saved 5-epoch model scores 0.870 on validation, against 0.869 for the current model: +0.1 point, well within seed noise.
+- **After epoch 3 the model overfits.** Training loss keeps falling (0.21 → 0.08) while validation loss rises (0.40 → 0.52).
+- **Decision: keep the current 3-epoch model.** The 5-epoch model was not adopted, so it was not scored on the test split.
+
 ## Where the models go wrong
 
 - **Outrage is easiest** (F1 0.94–0.95). **News is hardest** (0.78–0.79), mostly confused with clickbait. RoBERTa labelled 80 of the 600 news posts as clickbait and 60 of the 600 clickbait posts as news.
@@ -88,6 +108,7 @@ Fine-tuned models are rarely unsure. Only 0.5–0.8% of test posts score below t
 2. **Confirm what the training run actually used.** The first Colab run silently cloned an old branch. The log line `Generating train split: 11200 examples` shows which data was used.
 3. **Rerunning the notebook's clone cell broke it.** Cell 3 deletes the folder the notebook is standing in. Adding `%cd /content` before `rm -rf` fixes it.
 4. **When different models agree on a "wrong" answer, check the label.** Most shared errors came from noisy labels in the source data, not from the models.
+5. **Training longer didn't help.** Validation macro-F1 peaks at epoch 3, and later epochs only overfit, so 3 epochs is the right setting.
 
 ## Still to do
 
